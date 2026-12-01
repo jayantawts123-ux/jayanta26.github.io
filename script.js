@@ -30,6 +30,20 @@ document.addEventListener('DOMContentLoaded', () => {
   // 8. Navigation & Live Clock
   initNavigation();
   initLiveClock();
+
+  // 9. Interactive Fullscreen CV Modal
+  initCvModal();
+
+  // 10. Scroll Progress, Reveal Animations & Copy Toast
+  initScrollProgress();
+  initScrollReveal();
+  initCopyToClipboard();
+
+  // 11. Advanced Modules: 73+ Live Client Vault, Case Brief Modal, Ctrl+K Command Palette & Desktop Cursor
+  initProjectVault();
+  initCaseBriefModal();
+  initCommandPalette();
+  initCustomCursor();
 });
 
 /* ===================================================================
@@ -180,7 +194,8 @@ function initDisciplineDecoderAnimation() {
   if (!textEl) return;
 
   const DISCIPLINES = ['Shopify Developer', 'Web Designer', 'Frontend Dev', 'UI/UX Specialist', 'Liquid Expert'];
-  const GLYPHS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン0123456789ABCDEF!@#$%&*';
+  // Slim ASCII/hex glyphs prevent wide character jitter and mobile horizontal overflow
+  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/_+#*';
 
   let currentIndex = 0;
 
@@ -227,7 +242,7 @@ function initDisciplineDecoderAnimation() {
    3. Scroll Decoder Animation on Headings
    =================================================================== */
 function initScrollDecoderAnimation() {
-  const GLYPHS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF!@#$%&*';
+  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_+#*';
 
   function decodeElement(element) {
     const targetText = element.getAttribute('data-text') || element.textContent;
@@ -297,27 +312,44 @@ function initDevice3DParallax() {
 }
 
 /* ===================================================================
-   5. Theme Toggle Box (Dark / Light Mode)
+   5. Theme Toggle Box (Dark / Light Mode with Persistence + Mobile Sync)
    =================================================================== */
 function initThemeToggle() {
   const toggleBtn = document.getElementById('theme-toggle-btn');
-  if (!toggleBtn) return;
+  const mobileToggleBtn = document.getElementById('theme-toggle-btn-mobile');
+  if (!toggleBtn && !mobileToggleBtn) return;
 
-  let isDark = true;
+  const savedTheme = localStorage.getItem('jb-theme');
+  let isDark = savedTheme ? savedTheme === 'dark' : true;
 
-  toggleBtn.addEventListener('click', () => {
-    isDark = !isDark;
-    if (isDark) {
+  function applyTheme(dark) {
+    const iconHtml = dark
+      ? '<span class="text-base text-white/90">☾</span>'
+      : '<span class="text-base text-slate-900">☼</span>';
+
+    if (dark) {
       document.documentElement.classList.add('dark');
-      toggleBtn.innerHTML = '<span class="text-base text-white/90">☾</span>';
     } else {
       document.documentElement.classList.remove('dark');
-      toggleBtn.innerHTML = '<span class="text-base text-white/90">☼</span>';
     }
+    if (toggleBtn) toggleBtn.innerHTML = iconHtml;
+    if (mobileToggleBtn) mobileToggleBtn.innerHTML = iconHtml;
+
     if (typeof window._updateAntigravityTheme === 'function') {
-      window._updateAntigravityTheme(isDark);
+      window._updateAntigravityTheme(dark);
     }
-  });
+  }
+
+  applyTheme(isDark);
+
+  function handleToggle() {
+    isDark = !isDark;
+    localStorage.setItem('jb-theme', isDark ? 'dark' : 'light');
+    applyTheme(isDark);
+  }
+
+  if (toggleBtn) toggleBtn.addEventListener('click', handleToggle);
+  if (mobileToggleBtn) mobileToggleBtn.addEventListener('click', handleToggle);
 }
 
 /* ===================================================================
@@ -325,6 +357,7 @@ function initThemeToggle() {
    =================================================================== */
 function initNavigation() {
   const mobileToggle = document.getElementById('mobile-toggle-btn');
+  const mobileClose = document.getElementById('mobile-close-btn');
   const mobileDrawer = document.getElementById('mobile-drawer');
   const mobileItems = document.querySelectorAll('.mobile-item');
   const navLinks = document.querySelectorAll('.vertical-nav-item');
@@ -334,6 +367,12 @@ function initNavigation() {
     mobileToggle.addEventListener('click', () => {
       mobileDrawer.classList.toggle('open');
     });
+
+    if (mobileClose) {
+      mobileClose.addEventListener('click', () => {
+        mobileDrawer.classList.remove('open');
+      });
+    }
 
     mobileItems.forEach(item => {
       item.addEventListener('click', () => {
@@ -761,3 +800,552 @@ function initAntigravityCanvas() {
 
   animate();
 }
+
+/* ===================================================================
+   9. Interactive Fullscreen CV Modal Lightbox Controller
+   =================================================================== */
+function initCvModal() {
+  const modal = document.getElementById('cv-modal');
+  if (!modal) return;
+
+  const openBtns = document.querySelectorAll('.trigger-cv-modal');
+  const closeBtns = document.querySelectorAll('.close-cv-modal');
+
+  function openModal() {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+    if (window.lucide && typeof lucide.createIcons === 'function') {
+      lucide.createIcons();
+    }
+  }
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = '';
+  }
+
+  openBtns.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      openModal();
+    });
+  });
+
+  closeBtns.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeModal();
+    });
+  });
+
+  // Close when clicking directly on backdrop
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.classList.contains('cv-modal-backdrop')) {
+      closeModal();
+    }
+  });
+
+  // Close on Escape key
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      closeModal();
+    }
+  });
+
+  // Expose globally for inline onclick
+  window.openCvModal = openModal;
+  window.closeCvModal = closeModal;
+  window.printCvOnly = () => {
+    const wasHidden = modal.classList.contains('hidden');
+    if (wasHidden) openModal();
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
+}
+
+/* ===================================================================
+   10. Top Scroll Progress Bar
+   =================================================================== */
+function initScrollProgress() {
+  const bar = document.getElementById('scroll-progress-bar');
+  if (!bar) return;
+
+  window.addEventListener('scroll', () => {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const docHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    const percent = docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0;
+    bar.style.width = `${percent}%`;
+  }, { passive: true });
+}
+
+/* ===================================================================
+   11. Subtle Scroll Reveal Observer
+   =================================================================== */
+function initScrollReveal() {
+  const items = document.querySelectorAll('.reveal-on-scroll');
+  if (!items.length) return;
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  items.forEach(item => observer.observe(item));
+}
+
+/* ===================================================================
+   12. One-Click Copy to Clipboard with Toast Feedback
+   =================================================================== */
+function initCopyToClipboard() {
+  const toast = document.getElementById('copy-toast');
+  const toastText = document.getElementById('copy-toast-text');
+  const copyTriggers = document.querySelectorAll('[data-copy]');
+
+  let toastTimer = null;
+
+  function showToast(label) {
+    if (!toast || !toastText) return;
+    toastText.textContent = `Copied to clipboard: ${label}`;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 2600);
+  }
+
+  async function copyValue(val) {
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      showToast(val);
+    } catch {
+      const tmp = document.createElement('textarea');
+      tmp.value = val;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand('copy');
+      document.body.removeChild(tmp);
+      showToast(val);
+    }
+  }
+
+  window.copyValueToClipboard = copyValue;
+
+  copyTriggers.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      copyValue(btn.getAttribute('data-copy'));
+    });
+  });
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ===================================================================
+   13. Data-Driven Project Vault (All 73+ Verified Live Stores)
+   =================================================================== */
+function initProjectVault() {
+  const grid = document.getElementById('vault-grid');
+  const searchInput = document.getElementById('vault-search-input');
+  const filterBar = document.getElementById('vault-filter-bar');
+  const emptyState = document.getElementById('vault-empty');
+  const loadMoreWrap = document.getElementById('vault-loadmore-wrap');
+  const loadMoreBtn = document.getElementById('vault-loadmore-btn');
+  const resetBtn = document.getElementById('vault-reset-btn');
+  const totalCountEl = document.getElementById('vault-total-count');
+
+  const projects = Array.isArray(window.PORTFOLIO_PROJECTS) ? window.PORTFOLIO_PROJECTS : [];
+  if (!grid || !projects.length) return;
+
+  if (totalCountEl) totalCountEl.textContent = String(projects.length);
+
+  let activeFilter = 'all';
+  let searchQuery = '';
+  let showAll = false;
+  const INITIAL_LIMIT = 9;
+
+  function renderVault() {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = projects.filter(p => {
+      const matchesCat = activeFilter === 'all' || p.category === activeFilter;
+      if (!matchesCat) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.domain.toLowerCase().includes(q) ||
+        p.desc.toLowerCase().includes(q) ||
+        p.categoryLabel.toLowerCase().includes(q) ||
+        p.year.includes(q)
+      );
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = '';
+      if (emptyState) emptyState.classList.remove('hidden');
+      if (loadMoreWrap) loadMoreWrap.classList.add('hidden');
+      return;
+    }
+
+    if (emptyState) emptyState.classList.add('hidden');
+
+    const isFilteredOrExpanded = showAll || q.length > 0 || activeFilter !== 'all';
+    const visibleItems = isFilteredOrExpanded ? filtered : filtered.slice(0, INITIAL_LIMIT);
+
+    grid.innerHTML = visibleItems.map((p, idx) => {
+      const accentClass = idx % 2 === 0 ? 'text-hw-accent' : 'text-hw-neon';
+      const hoverBorder = idx % 2 === 0 ? 'hover:border-hw-accent/40' : 'hover:border-hw-neon/40';
+      return `
+        <article class="min-w-0 p-6 rounded-2xl bg-white/[0.02] border border-white/10 ${hoverBorder} transition-all group flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between font-mono text-[10px] tracking-wider uppercase mb-3">
+              <span class="${accentClass}">${escapeHtml(p.categoryLabel)}</span>
+              <span class="px-2 py-0.5 rounded bg-white/[0.05] text-hw-muted">${escapeHtml(p.year)}</span>
+            </div>
+            <h4 class="text-lg font-bold text-white mb-2 group-hover:${accentClass} transition-colors line-clamp-1" title="${escapeHtml(p.name)}">
+              ${escapeHtml(p.name)}
+            </h4>
+            <p class="font-mono text-xs text-hw-muted leading-relaxed mb-5 line-clamp-2">
+              ${escapeHtml(p.desc)}
+            </p>
+          </div>
+          <div class="pt-3.5 border-t border-white/10 flex items-center justify-between gap-2 font-mono text-[11px]">
+            <button onclick="openCaseBrief('${escapeHtml(p.domain)}')" class="text-hw-muted hover:text-white transition-colors uppercase tracking-wider cursor-pointer">
+              Case Brief
+            </button>
+            <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="${accentClass} hover:underline flex items-center gap-1 font-medium truncate max-w-[175px]">
+              <span class="truncate">${escapeHtml(p.domain)}</span>
+              <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
+            </a>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    if (loadMoreWrap && loadMoreBtn) {
+      if (q.length > 0 || activeFilter !== 'all' || filtered.length <= INITIAL_LIMIT) {
+        loadMoreWrap.classList.add('hidden');
+      } else {
+        loadMoreWrap.classList.remove('hidden');
+        const btnSpan = loadMoreBtn.querySelector('span');
+        const btnIcon = loadMoreBtn.querySelector('i');
+        if (showAll) {
+          if (btnSpan) btnSpan.textContent = 'Show Compact View (Top 9)';
+          if (btnIcon) btnIcon.setAttribute('data-lucide', 'chevron-up');
+        } else {
+          if (btnSpan) btnSpan.textContent = `Show All ${filtered.length} Verified Live Stores (+${filtered.length - INITIAL_LIMIT})`;
+          if (btnIcon) btnIcon.setAttribute('data-lucide', 'chevron-down');
+        }
+      }
+    }
+
+    if (window.lucide && typeof lucide.createIcons === 'function') {
+      lucide.createIcons();
+    }
+  }
+
+  if (filterBar) {
+    filterBar.querySelectorAll('[data-vault-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBar.querySelectorAll('[data-vault-filter]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.getAttribute('data-vault-filter') || 'all';
+        renderVault();
+      });
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value || '';
+      renderVault();
+    });
+  }
+
+  if (loadMoreBtn) {
+    loadMoreBtn.addEventListener('click', () => {
+      showAll = !showAll;
+      renderVault();
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      searchQuery = '';
+      activeFilter = 'all';
+      if (searchInput) searchInput.value = '';
+      if (filterBar) {
+        filterBar.querySelectorAll('[data-vault-filter]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-vault-filter') === 'all');
+        });
+      }
+      renderVault();
+    });
+  }
+
+  renderVault();
+}
+
+/* ===================================================================
+   14. Interactive Case Brief Architecture Modal
+   =================================================================== */
+function initCaseBriefModal() {
+  const modal = document.getElementById('case-brief-modal');
+  if (!modal) return;
+
+  const titleEl = document.getElementById('case-brief-title');
+  const catEl = document.getElementById('case-brief-cat');
+  const metaEl = document.getElementById('case-brief-meta');
+  const descEl = document.getElementById('case-brief-desc');
+  const bulletsEl = document.getElementById('case-brief-bullets');
+  const stackEl = document.getElementById('case-brief-stack');
+  const domainEl = document.getElementById('case-brief-domain');
+  const linkEl = document.getElementById('case-brief-link');
+
+  const deliverablesByCat = {
+    wellness: [
+      'High-converting mobile-first Shopify OS 2.0 storefront & AJAX slide cart drawer',
+      'Subscription & bundle logic with clear nutrition/ingredient highlight sections',
+      'Core Web Vitals speed optimization, semantic HTML & cross-browser QA'
+    ],
+    luxury: [
+      'Editorial luxury UI converted pixel-for-pixel from Figma into modular Liquid sections',
+      'Multi-collection mega navigation, advanced filtering & variant swatch matrices',
+      'High-DPI product imagery optimization with seamless mobile checkout UX'
+    ],
+    fashion: [
+      'Responsive lookbooks, custom colorway swatches & size-guide modal architecture',
+      'Bespoke Liquid theme customization tailored to brand identity & typography',
+      'Touch-friendly mobile product discovery & optimized asset loading'
+    ],
+    b2b: [
+      'Structured commercial product catalog with spec tables & quotation workflows',
+      'Clean responsive Bootstrap/SCSS grid architecture for desktop & tablet buyers',
+      'Cross-browser validation, third-party Shopify app setup & SEO markup'
+    ],
+    home: [
+      'Visual merchandising sections, custom gift/bundle personalization inputs',
+      'Responsive card grids, mega menu hierarchy & smooth cart drawer interactions',
+      'Performance-tuned media loading and conversion-focused PDP layout'
+    ]
+  };
+
+  function openBrief(domain) {
+    const projects = Array.isArray(window.PORTFOLIO_PROJECTS) ? window.PORTFOLIO_PROJECTS : [];
+    const proj = projects.find(p => p.domain === domain);
+    if (!proj) return;
+
+    if (titleEl) titleEl.textContent = proj.name;
+    if (catEl) catEl.textContent = proj.categoryLabel;
+    if (metaEl) metaEl.textContent = `${proj.year} // VERIFIED LIVE PRODUCTION`;
+    if (descEl) descEl.textContent = proj.desc;
+    if (domainEl) domainEl.textContent = proj.domain;
+    if (linkEl) linkEl.setAttribute('href', proj.url);
+
+    const bullets = deliverablesByCat[proj.category] || deliverablesByCat.home;
+    if (bulletsEl) {
+      bulletsEl.innerHTML = bullets.map(b => `<li class="flex items-start gap-2"><span class="text-hw-neon">▹</span><span>${escapeHtml(b)}</span></li>`).join('');
+    }
+    if (stackEl) {
+      stackEl.innerHTML = (proj.stack || ['Shopify', 'Liquid', 'Responsive UI'])
+        .map(s => `<span class="px-2.5 py-1 rounded bg-white/[0.05] border border-white/10 font-mono text-[10px] text-white">${escapeHtml(s)}</span>`)
+        .join('');
+    }
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+    if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+  }
+
+  function closeBrief() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = '';
+  }
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.classList.contains('case-backdrop')) {
+      closeBrief();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      closeBrief();
+    }
+  });
+
+  window.openCaseBrief = openBrief;
+  window.closeCaseBrief = closeBrief;
+}
+
+/* ===================================================================
+   15. Developer Command Palette (Ctrl + K / Cmd + K)
+   =================================================================== */
+function initCommandPalette() {
+  const modal = document.getElementById('command-palette');
+  const triggerBtn = document.getElementById('cmd-trigger-btn');
+  const input = document.getElementById('cmd-input');
+  const resultsEl = document.getElementById('cmd-results');
+  if (!modal || !input || !resultsEl) return;
+
+  const quickActions = [
+    { label: 'View Official Full CV', tag: 'ACTION', action: () => window.openCvModal && window.openCvModal() },
+    { label: 'Save / Print CV as A4 PDF', tag: 'ACTION', action: () => window.printCvOnly && window.printCvOnly() },
+    { label: 'Copy Email (jayantabarui26@gmail.com)', tag: 'COPY', action: () => window.copyValueToClipboard && window.copyValueToClipboard('jayantabarui26@gmail.com') },
+    { label: 'Copy Phone (+91 6296314279)', tag: 'COPY', action: () => window.copyValueToClipboard && window.copyValueToClipboard('+91 6296314279') },
+    { label: 'Toggle Dark / Light Theme', tag: 'THEME', action: () => document.getElementById('theme-toggle-btn')?.click() },
+    { label: 'Message on WhatsApp', tag: 'LINK', action: () => window.open('https://wa.me/916296314279', '_blank', 'noopener,noreferrer') }
+  ];
+
+  function renderCommands(query = '') {
+    const q = query.trim().toLowerCase();
+    const projects = Array.isArray(window.PORTFOLIO_PROJECTS) ? window.PORTFOLIO_PROJECTS : [];
+
+    const matchedActions = quickActions.filter(a => !q || a.label.toLowerCase().includes(q));
+    const matchedProjects = projects
+      .filter(p => !q || p.name.toLowerCase().includes(q) || p.domain.toLowerCase().includes(q) || p.categoryLabel.toLowerCase().includes(q))
+      .slice(0, q ? 12 : 6);
+
+    let html = '';
+
+    if (matchedActions.length) {
+      html += `<div class="px-3 py-1.5 text-[10px] uppercase tracking-widest text-hw-muted">Quick Actions</div>`;
+      html += matchedActions.map((a, i) => `
+        <button data-cmd-type="action" data-cmd-idx="${i}" class="cmd-row w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-gray-200 hover:bg-white/[0.08] hover:text-hw-accent transition-colors cursor-pointer">
+          <span>${escapeHtml(a.label)}</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-white/[0.06] text-hw-muted">${escapeHtml(a.tag)}</span>
+        </button>
+      `).join('');
+    }
+
+    if (matchedProjects.length) {
+      html += `<div class="px-3 pt-3 pb-1.5 text-[10px] uppercase tracking-widest text-hw-muted">Live Client Projects (${projects.length} Total)</div>`;
+      html += matchedProjects.map(p => `
+        <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="cmd-row w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-gray-200 hover:bg-white/[0.08] hover:text-hw-neon transition-colors">
+          <div class="min-w-0 pr-3">
+            <span class="font-semibold text-white">${escapeHtml(p.name)}</span>
+            <span class="text-hw-muted ml-2">${escapeHtml(p.domain)}</span>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-hw-neon/10 text-hw-neon shrink-0">${escapeHtml(p.year)} ↗</span>
+        </a>
+      `).join('');
+    }
+
+    if (!matchedActions.length && !matchedProjects.length) {
+      html = `<div class="py-10 text-center text-hw-muted">No commands or stores found for "${escapeHtml(query)}".</div>`;
+    }
+
+    resultsEl.innerHTML = html;
+
+    resultsEl.querySelectorAll('[data-cmd-type="action"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-cmd-idx'), 10);
+        const target = matchedActions[idx];
+        closePalette();
+        if (target && typeof target.action === 'function') target.action();
+      });
+    });
+  }
+
+  function openPalette() {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    input.value = '';
+    renderCommands('');
+    setTimeout(() => input.focus(), 30);
+    if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+  }
+
+  function closePalette() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  if (triggerBtn) triggerBtn.addEventListener('click', openPalette);
+  const mobileTriggerBtn = document.getElementById('cmd-trigger-mobile');
+  if (mobileTriggerBtn) mobileTriggerBtn.addEventListener('click', openPalette);
+
+  input.addEventListener('input', (e) => renderCommands(e.target.value));
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.classList.contains('cmd-backdrop')) {
+      closePalette();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (modal.classList.contains('hidden')) openPalette();
+      else closePalette();
+    } else if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      closePalette();
+    }
+  });
+
+  window.openCommandPalette = openPalette;
+  window.closeCommandPalette = closePalette;
+}
+
+/* ===================================================================
+   16. Desktop Custom Magnetic Cursor Ring
+   =================================================================== */
+function initCustomCursor() {
+  const cursor = document.getElementById('custom-cursor');
+  if (!cursor) return;
+  if (!window.matchMedia('(pointer: fine)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  let mouseX = -100;
+  let mouseY = -100;
+  let curX = -100;
+  let curY = -100;
+
+  document.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    cursor.classList.add('cursor-visible');
+  }, { passive: true });
+
+  document.addEventListener('mouseleave', () => {
+    cursor.classList.remove('cursor-visible');
+  });
+
+  document.addEventListener('mouseover', (e) => {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    if (target.closest('.mockup-hover-target')) {
+      cursor.classList.add('cursor-mockup');
+      cursor.classList.remove('cursor-hover');
+    } else if (target.closest('a, button, input, .project-filter-btn')) {
+      cursor.classList.add('cursor-hover');
+      cursor.classList.remove('cursor-mockup');
+    } else {
+      cursor.classList.remove('cursor-hover', 'cursor-mockup');
+    }
+  });
+
+  function tick() {
+    curX += (mouseX - curX) * 0.18;
+    curY += (mouseY - curY) * 0.18;
+    cursor.style.left = `${curX}px`;
+    cursor.style.top = `${curY}px`;
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+
